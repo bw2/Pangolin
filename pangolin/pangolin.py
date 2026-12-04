@@ -223,12 +223,18 @@ def process_position(lnum, chr, pos, gtf, models, args):
 
 
 def get_genes(chr, pos, gtf):
-    genes = gtf.region((chr, pos-1, pos-1), featuretype="transcript")
+    # gffutils drops the position filter when a coordinate is 0 and would return every transcript on
+    # the chromosome. No transcript contains a position below 1, so answer those here.
+    if pos < 1:
+        return {}, {}
+
+    # gffutils positions are 1-based and inclusive like the GTF, so this returns exactly the
+    # transcripts with start <= pos <= end. Querying pos-1 instead missed every transcript whose
+    # first base is pos (https://github.com/broadinstitute/SpliceAI-lookup/issues/142).
+    genes = gtf.region((chr, pos, pos), featuretype="transcript")
     genes_pos, genes_neg = {}, {}
 
     for gene in genes:
-        if gene[3] > pos or gene[4] < pos:
-            continue
         transcript_id = gene["transcript_id"][0]
         exons = []
         for exon in gtf.children(gene, featuretype="exon"):
